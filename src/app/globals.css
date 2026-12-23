@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f3f3f0, #111215);
+  --card: light-dark(#ffffff, #1b1d22);
+  --ink: light-dark(#15161a, #f1f1ee);
+  --muted: light-dark(#5b5f68, #abaeb8);
+  --line: light-dark(#e1e1dc, #31343c);
+  --brand: light-dark(#2440d6, #aab8ff);
+  --brand-soft: light-dark(#e4e8ff, #262c4d);
+  --on-brand: light-dark(#ffffff, #111215);
+  --gain: light-dark(#0a6e43, #5fd39b);
+  --loss: light-dark(#b3261e, #ff9a90);
+  --warn-bg: light-dark(#fff3d6, #3a2f12);
+  --warn-ink: light-dark(#5c4300, #ffdf94);
+  /* The blue header area and its marigold highlight look the same day and night. */
+  --field: light-dark(#2440d6, #1d2f9c);
+  --field-ink: #ffffff;
+  --field-muted: #d3daff;
+  --field-line: #ffffff33;
+  --hot: #ffb71f;
+  --hot-ink: #2a1c00;
+}
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-warn: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --color-field: var(--field);
+  --color-field-ink: var(--field-ink);
+  --color-field-muted: var(--field-muted);
+  --color-field-line: var(--field-line);
+  --color-hot: var(--hot);
+  --color-hot-ink: var(--hot-ink);
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+}
+body { background: var(--bg); color: var(--ink); font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* Paints an element's background across the whole window without causing sideways scroll. */
+.bleed { background: var(--field); box-shadow: 0 0 0 100vmax var(--field); clip-path: inset(0 -100vmax); }
+.bleed :focus-visible, .bleed:focus-visible { outline-color: var(--hot); }
+summary::-webkit-details-marker { display: none; }
