@@ -34,9 +34,9 @@ function OddsCard({ ipo, odds, today }: Entry & { today: string }) {
             const c = odds.find((o) => o.category === category);
             const percent = c ? typical(c) * 100 : null;
             return (
-              <div key={category} className={`grid grid-cols-[7rem_minmax(0,1fr)] grid-rows-[1fr_auto_auto_1fr] gap-x-5 border-t border-line py-3 last:pb-0 ${percent === null ? "" : tone(percent)}`}>
+              <div key={category} className={`grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-5 border-t border-line py-3 last:pb-0 ${percent === null ? "" : tone(percent)}`}>
                 <dd className="row-span-4"><Honeycomb percent={percent} className="w-full" /></dd>
-                <dt className="self-end text-sm text-muted">{category}</dt>
+                <dt className="text-sm text-muted">{category}</dt>
                 {c ? (
                   <>
                     <dd className="text-2xl font-bold leading-tight tracking-tight text-ink">{oddsText(c)}</dd>

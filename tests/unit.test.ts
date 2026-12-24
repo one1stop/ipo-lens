@@ -6,7 +6,7 @@ import { crore, day, dayRange, istNow, percent, priceBand, rupees } from "@/lib/
 import { accuracy, deriveGmpPaise, gmpKpis, outcome } from "@/lib/gmp";
 import { applicationRows, appliedText, appliedTimesText, compact, currentBids, margin, shareRows } from "@/lib/subscription";
 import { averageRetailLots, chanceText, chances, isTrust, oddsText, sharesAbove, sizes } from "@/lib/allotment";
-import { CELLS, filled } from "@/components/honeycomb";
+import { filled } from "@/components/honeycomb";
 import { parseDetails } from "@/lib/chittorgarh";
 import { clean } from "@/lib/fetching";
 import { feedUrl, bidTime, fetchCategories, fetchIpos, parseRow } from "@/lib/investorgain";
@@ -120,15 +120,6 @@ describe("details page", () => {
     const bids = { at: now, offered: side(475200, 240000, 120000, 835200), bid: side(2340800, 4155200, 1480000, 8867200), totalApplications: 3345, retailApplications: null };
     const got = chances({ type: "SME", pricePaise: 7500, lotSize: 1600, details: { bids } });
     expect(got.map((c) => [c.category, c.winners, oddsText(c)])).toEqual([["Individual", 261, "1 in 11"], ["sNII", 25, "1 in 12"], ["bNII", 50, "1 in 5.8"]]);
-  });
-  it("draws the honeycomb as an even circle of 100 cells", () => {
-    const at = (x: number, y: number) => CELLS.some((c) => Math.hypot(c.x - x, c.y - y) < 0.01);
-    expect(CELLS).toHaveLength(100);
-    expect(CELLS.every(({ x, y }) => at(-x, y) && at(x, -y))).toBe(true); // same on every side
-    const [width, height] = [Math.max(...CELLS.map((c) => c.x)), Math.max(...CELLS.map((c) => c.y))];
-    expect(width / height).toBeGreaterThan(0.9);
-    expect(width / height).toBeLessThan(1.1);
-    expect(CELLS[0]!.y).toBe(height); // fills from the bottom
   });
   it("spots trusts, which the lottery rules do not cover", () => {
     expect(["NDR InvIT Trust", "Some REIT", "Invitation Homes"].map(isTrust)).toEqual([true, true, false]);

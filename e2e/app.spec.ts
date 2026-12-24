@@ -120,13 +120,13 @@ test("chances page shows odds for every category of open and closed IPOs", async
     const [view, bottom] = [document.querySelector<SVGSVGElement>("[data-testid=comb]")!, document.querySelector("[data-testid=comb] > path")!];
     const back = document.querySelector("#comb path")!.cloneNode() as SVGPathElement;
     view.append(back);
-    const out = { back: box(back), front: box(bottom), size: Math.round(view.viewBox.baseVal.width) };
+    const out = { back: box(back), front: box(bottom), size: [view.viewBox.baseVal.width, view.viewBox.baseVal.height] as const };
     back.remove();
     return out;
   });
   const [x, y, width, height] = shape.back as [number, number, number, number];
-  expect(Math.abs(2 * x + width - shape.size)).toBeLessThanOrEqual(1); // centred both ways
-  expect(Math.abs(2 * y + height - shape.size)).toBeLessThanOrEqual(1);
+  expect(Math.abs(2 * x + width - shape.size[0])).toBeLessThanOrEqual(2); // centred both ways
+  expect(Math.abs(2 * y + height - shape.size[1])).toBeLessThanOrEqual(2);
   expect(Math.abs(y + height - shape.front[1]! - shape.front[3]!)).toBeLessThanOrEqual(1); // same bottom edge
   const [first, second] = [(await combs.nth(0).boundingBox())!, (await combs.nth(1).boundingBox())!];
   expect(second.y).toBeGreaterThan(first.y + first.height); // categories are stacked

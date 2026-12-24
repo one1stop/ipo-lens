@@ -1,28 +1,16 @@
-const R = 5, W = R * Math.sqrt(3), GAP = 0.88;
+const SIZE = 10, R = 5.6, W = R * Math.sqrt(3), GAP = 0.88;
 const n = (v: number) => String(Math.round(v * 100) / 100);
 
-/**
- * The 100 cells nearest a point midway between two neighbours. That point makes exactly 100 fit
- * in an even circle. Ordered from the bottom row up and from the middle of each row outwards,
- * so the comb fills like honey in a round pot.
- */
-export const CELLS = Array.from({ length: 21 * 21 }, (_, i) => {
-  const row = Math.floor(i / 21) - 10, col = (i % 21) - 10;
-  return { x: (col + (row % 2 ? 0.5 : 0) - 0.5) * W, y: row * R * 1.5 };
-})
-  .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
-  .slice(0, 100)
-  .sort((a, b) => b.y - a.y || Math.abs(a.x) - Math.abs(b.x) || a.x - b.x);
-
-// The drawing starts at 0,0 because <use> always places a symbol there.
-const EDGE = Math.max(...CELLS.map((c) => Math.max(Math.abs(c.x) + W / 2, Math.abs(c.y) + R)));
-const VIEW = `0 0 ${n(2 * EDGE)} ${n(2 * EDGE)}`;
-
-function outline({ x, y }: { x: number; y: number }): string {
+/** One cell of the 10 by 10 comb as a closed outline. Cells are numbered from the bottom right, so the comb fills upwards. */
+function cell(i: number): string {
+  const spot = SIZE * SIZE - 1 - i, row = Math.floor(spot / SIZE);
+  const x = W / 2 + (spot % SIZE) * W + (row % 2) * (W / 2), y = R + row * R * 1.5;
   const w = (W / 2) * GAP, h = R * GAP;
-  return `M${n(EDGE + x)} ${n(EDGE + y - h)}l${n(w)} ${n(h / 2)}v${n(h)}l${n(-w)} ${n(h / 2)}l${n(-w)} ${n(-h / 2)}v${n(-h)}z`;
+  return `M${n(x)} ${n(y - h)}l${n(w)} ${n(h / 2)}v${n(h)}l${n(-w)} ${n(h / 2)}l${n(-w)} ${n(-h / 2)}v${n(-h)}z`;
 }
-const cells = (count: number) => CELLS.slice(0, count).map(outline).join("");
+const cells = (count: number) => Array.from({ length: count }, (_, i) => cell(i)).join("");
+// The drawing starts at 0,0 because <use> always places a symbol there.
+const VIEW = `0 0 ${n(W * (SIZE + 0.5))} ${n(R * 1.5 * (SIZE - 1) + R * 2)}`;
 
 /** Cells to fill for a percentage: one each, and at least one because no chance here is zero. */
 export const filled = (percent: number) => Math.min(100, Math.max(1, Math.round(percent)));
