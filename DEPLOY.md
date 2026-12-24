@@ -33,7 +33,7 @@ Then run `npm ci`, `npm run build` and `npm start`, behind a web server that pro
 
 ## Schedule
 
-Call this every 15 minutes. It refreshes only what is due.
+Call this every 5 minutes. It refreshes only what is due.
 
 ```
 curl -fsS -H "Authorization: Bearer YOUR_CRON_SECRET" https://YOUR_ADDRESS/api/cron
@@ -41,7 +41,7 @@ curl -fsS -H "Authorization: Bearer YOUR_CRON_SECRET" https://YOUR_ADDRESS/api/c
 
 ## Security review, 23 Dec 2026
 
-Checked by the developer (Claude), not by an outside auditor.
+Checked during development, not by an outside auditor.
 
 - PANs: encrypted with AES-256-GCM, tied to their owner, masked on screen, and tested to be absent from logs, pages and exports.
 - Access: every account and admin action checks the login on the server. Tests confirm that users cannot reach each other's records.

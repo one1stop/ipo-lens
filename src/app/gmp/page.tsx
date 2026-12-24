@@ -15,6 +15,13 @@ function change(now: number, before: number | null | undefined): string {
   return `${now > before ? "Up" : "Down"} ${rupees(Math.abs(now - before))} today`;
 }
 
+/** Colour shows the direction; screen readers hear it. */
+function Gap({ miss }: { miss: number }) {
+  const size = Math.abs(miss).toFixed(1);
+  if (size === "0.0") return size;
+  return <b className={miss > 0 ? "text-gain" : "text-loss"}>{size}<span className="sr-only">{miss > 0 ? " higher" : " lower"}</span></b>;
+}
+
 export default async function GmpPage() {
   const { source, now } = await freshSource();
   const all = await loadIpos();
@@ -62,8 +69,8 @@ export default async function GmpPage() {
         {record ? (
           <>
             <p className="mb-1"><b>Right direction for {record.right} of {record.count}</b> listed IPOs. On average, the listing gain was {record.averageMiss.toFixed(1)} percentage points away from what GMP suggested.</p>
-            <p className="mb-4 text-sm text-muted">This compares the last GMP before listing with the listing price. An IPO that listed exactly at its issue price counts as wrong. IPOs without a GMP are left out{record.count < 30 ? ", and this is still a small sample" : ""}.</p>
-            <DataTable head={["IPO", "GMP said", "Listed", "Gap"]} rows={past.map((p) => [p.ipo.name, percent(p.gmpPercent, true), percent(p.listedPercent, true), `${p.miss > 0 ? "+" : p.miss < 0 ? "−" : ""}${Math.abs(p.miss).toFixed(1)}`])} />
+            <p className="mb-4 text-sm text-muted">This compares the last GMP before listing with the listing price. An IPO that listed exactly at its issue price counts as wrong. IPOs without a GMP are left out{record.count < 30 ? ", and this is still a small sample" : ""}. A <b className="text-gain">green</b> gap means it listed higher than GMP suggested, and <b className="text-loss">red</b> means lower.</p>
+            <DataTable head={["IPO", "GMP said", "Listed", "Gap"]} rows={past.map((p) => [p.ipo.name, percent(p.gmpPercent, true), percent(p.listedPercent, true), <Gap key="gap" miss={p.miss} />])} />
           </>
         ) : <Missing>This fills in once IPOs with a GMP have listed.</Missing>}
       </Section>

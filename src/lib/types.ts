@@ -30,6 +30,8 @@ export interface IpoDetails {
   source: Source;
   registrar: string | null;
   faceValuePaise: number | null;
+  /** Lower end of the price band. Missing on details saved before it was collected. */
+  priceLowPaise?: number | null;
   freshIssuePaise: number | null;
   ofsPaise: number | null;
   promoterHolding: { before: string; after: string } | null;
@@ -61,6 +63,8 @@ export interface Ipo {
   subscriptionTimes: number | null;
   /** Live times subscribed by category. */
   categories?: Categories;
+  /** When the exchange figures behind `categories` were taken. */
+  categoriesAt?: Date;
   gmpPaise: number | null;
   gmpHighPaise: number | null;
   listedPricePaise: number | null;

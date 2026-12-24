@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 const ITEMS = [
   { href: "/", label: "IPOs", icon: "M4 19V11M10 19V5M16 19v-6M21 19H3", active: (p: string) => p === "/" || p.startsWith("/ipo") },
   { href: "/gmp", label: "GMP", icon: "M3 17l6-6 4 4 8-9M15 6h6v6", active: (p: string) => p === "/gmp" },
-  { href: "/calculator", label: "Calculator", icon: "M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01", active: (p: string) => p === "/calculator" },
+  { href: "/chances", label: "Chances", icon: "M19 5 5 19M7 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM17 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z", active: (p: string) => p === "/chances" },
   { href: "/allotment", label: "Allotment", needsLogin: true, icon: "M5 4h14v17l-3-2-4 2-4-2-3 2zM9 11l2 2 4-4", active: (p: string) => p === "/allotment" },
   { href: "/account", label: "Account", needsLogin: true, icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0", active: (p: string) => p.startsWith("/account") },
 ];

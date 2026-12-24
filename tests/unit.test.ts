@@ -2,13 +2,14 @@ import { buildAlerts } from "@/lib/alerts";
 import type { Ipo } from "@/lib/types";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isAllowed } from "@/lib/auth";
-import { crore, day, istNow, percent, rupees } from "@/lib/format";
-import { plan } from "@/lib/calculator";
+import { crore, day, dayRange, istNow, percent, priceBand, rupees } from "@/lib/format";
 import { accuracy, deriveGmpPaise, gmpKpis, outcome } from "@/lib/gmp";
-import { anyOf, averageRetailLots, chanceText, chances, chancesIfBidsGrow, isTrust, sharesAbove, sizes } from "@/lib/allotment";
+import { applicationRows, appliedText, appliedTimesText, compact, currentBids, margin, shareRows } from "@/lib/subscription";
+import { averageRetailLots, chanceText, chances, isTrust, oddsText, sharesAbove, sizes } from "@/lib/allotment";
+import { CELLS, filled } from "@/components/honeycomb";
 import { parseDetails } from "@/lib/chittorgarh";
 import { clean } from "@/lib/fetching";
-import { feedUrl, fetchCategories, fetchIpos, parseRow } from "@/lib/investorgain";
+import { feedUrl, bidTime, fetchCategories, fetchIpos, parseRow } from "@/lib/investorgain";
 import { effectiveStatus, filterSchema, selectIpos } from "@/lib/ipos";
 import { categoryRows, detailsPage, testRows } from "./feed-fixture";
 
@@ -32,22 +33,6 @@ describe("GMP track record", () => {
     expect(list[2]).toMatchObject({ gmpPercent: -5, miss: expect.closeTo(-5) });
     expect(accuracy(list)).toMatchObject({ count: 3, right: 2, averageMiss: expect.closeTo((8.268 - 0 + 20.562 + 5) / 3, 0) });
     expect([outcome(null, 100, 100), outcome(5, 100, null), accuracy([])]).toEqual([null, null, null]);
-  });
-});
-
-describe("calculator", () => {
-  const base = { applyShares: 75, winShares: 75, pricePaise: 20000, gmpPaise: 4000, low: 0.2, high: 0.2 };
-  it("matches the spec's worked examples", () => {
-    expect(plan({ ...base, accounts: 1 })).toMatchObject({ blockedPaise: 1_500_000, winProfitPaise: 300_000, profitPaise: { low: 60_000, high: 60_000 } });
-    expect(plan({ ...base, accounts: 2 }).any!.low).toBeCloseTo(0.36);
-  });
-  it("keeps ranges in order when GMP is negative, and handles unknowns", () => {
-    const loss = plan({ ...base, accounts: 3, high: 0.4, gmpPaise: -1000 });
-    expect(loss.profitPaise).toEqual({ low: expect.closeTo(-90_000), high: expect.closeTo(-45_000) });
-    expect(plan({ ...base, accounts: 1, high: null })).toMatchObject({ any: { low: expect.closeTo(0.2), high: null }, profitPaise: { low: 60_000, high: null } });
-    expect(plan({ ...base, accounts: 1, high: null, gmpPaise: -1000 }).profitPaise).toBeNull();
-    expect(plan({ ...base, accounts: 1, low: null, high: null })).toMatchObject({ any: null, wins: null, profitPaise: null, blockedPaise: 1_500_000 });
-    expect(plan({ ...base, accounts: 1, gmpPaise: null })).toMatchObject({ winProfitPaise: null, profitPaise: null });
   });
 });
 
@@ -83,8 +68,12 @@ describe("feed parsing", () => {
 describe("category feed", () => {
   it("reads times by category and keeps a real zero", async () => {
     const got = await fetchCategories(now, (async () => Response.json({ reportTableData: categoryRows })) as unknown as typeof fetch);
-    expect(got.get("1")).toEqual({ qib: 178, nii: 46.57, bnii: 53.71, snii: 32.29, retail: 7.84 });
-    expect(got.get("2")).toMatchObject({ qib: 0, nii: null });
+    expect(got.get("1")?.categories).toEqual({ qib: 178, nii: 46.57, bnii: 53.71, snii: 32.29, retail: 7.84 });
+    expect(got.get("2")).toMatchObject({ categories: { qib: 0, nii: null }, });
+    expect(got.get("2")).not.toHaveProperty("categoriesAt"); // no time, so not treated as newer
+    expect(got.get("1")?.subscriptionTimes).toBe(64.75);
+    expect(got.get("1")?.categoriesAt).toEqual(new Date("2026-12-21T12:25:00Z"));
+    expect(bidTime("<b>2</b> <small>31st Dec 17:00</small>", new Date("2027-01-01T05:00:00Z"))).toEqual(new Date("2026-12-31T11:30:00Z"));
   });
 });
 
@@ -92,7 +81,7 @@ describe("details page", () => {
   const d = parseDetails(detailsPage(), "https://example.com/x", now);
   it("reads embedded data and tables", () => {
     expect(d).toMatchObject({
-      registrar: "Test Registrar", faceValuePaise: 100, freshIssuePaise: 0, ofsPaise: 3_672_802_697_500, leadManagers: ["First Capital", "Second & Co"],
+      registrar: "Test Registrar", faceValuePaise: 100, priceLowPaise: 40_300, freshIssuePaise: 0, ofsPaise: 3_672_802_697_500, leadManagers: ["First Capital", "Second & Co"],
       promoterHolding: { before: "100%", after: "85.00%" }, documents: [{ label: "RHP", url: "https://example.com/rhp.pdf" }],
       sellers: [{ name: "Big Holder", shares: 86418887 }],
     });
@@ -114,12 +103,32 @@ describe("details page", () => {
     expect(retail!.high).toBeCloseTo(864188 / (5898254 - 139517910 / 490 - 464171890 / 2380), 6);
     expect([chanceText(retail!), chanceText(snii!), chanceText(bnii!)]).toEqual(["15–16%", "3.1% or more", "9% or more"]);
   });
-  it("gives application sizes, average lots and growth scenarios", () => {
+  it("gives application sizes and average lots", () => {
     expect(sizes(ipo).map((s) => [s.applyShares, s.winShares])).toEqual([[35, 35], [490, 490], [2380, 490]]);
-    expect(sizes({ type: "SME", pricePaise: 7200, lotSize: 1600 })).toEqual([{ category: "Individual", applyShares: 3200, winShares: 3200 }]);
+    expect(sizes({ type: "SME", pricePaise: 7200, lotSize: 1600 })).toEqual([ // as in the lot table published for a real SME IPO at this price
+      { category: "Individual", applyShares: 3200, winShares: 3200 }, { category: "sNII", applyShares: 4800, winShares: 4800 }, { category: "bNII", applyShares: 14400, winShares: 4800 },
+    ]);
     expect(averageRetailLots(ipo)!.low).toBeCloseTo(237037395 / 35 / 5898254, 6);
-    expect(chancesIfBidsGrow(ipo, 1)[0]!.low).toBeCloseTo(chances(ipo)[0]!.low, 6);
-    expect(chancesIfBidsGrow(ipo, 4)[0]!.low).toBeCloseTo(chances(ipo)[0]!.low / 4, 6);
+  });
+  it("words the odds, and covers every SME category", () => {
+    const odds = (low: number, high: number | null = low) => oddsText({ low, high });
+    expect([odds(1 / 192), odds(0.0745, 0.0795), odds(0.031, null), odds(0.2), odds(0.68, null), odds(0.98), odds(1)]).toEqual(["1 in 192", "1 in 13", "1 in 32", "1 in 5", "1 in 1.5", "Nearly all", "Everyone"]);
+    expect(chanceText({ low: 0.031, high: null }, "+")).toBe("3.1%+");
+    expect([0.2, 1.4, 6.5, 60.4, 100].map(filled)).toEqual([1, 1, 7, 60, 100]);
+    // Apar Advertisers, 24 Dec 2026: these minimum sizes allow 3,367 applications and 3,345 were published.
+    const side = (qib: number, bnii: number, snii: number, retail: number) => ({ qib, nii: bnii + snii, bnii, snii, retail, others: 0 });
+    const bids = { at: now, offered: side(475200, 240000, 120000, 835200), bid: side(2340800, 4155200, 1480000, 8867200), totalApplications: 3345, retailApplications: null };
+    const got = chances({ type: "SME", pricePaise: 7500, lotSize: 1600, details: { bids } });
+    expect(got.map((c) => [c.category, c.winners, oddsText(c)])).toEqual([["Individual", 261, "1 in 11"], ["sNII", 25, "1 in 12"], ["bNII", 50, "1 in 5.8"]]);
+  });
+  it("draws the honeycomb as an even circle of 100 cells", () => {
+    const at = (x: number, y: number) => CELLS.some((c) => Math.hypot(c.x - x, c.y - y) < 0.01);
+    expect(CELLS).toHaveLength(100);
+    expect(CELLS.every(({ x, y }) => at(-x, y) && at(x, -y))).toBe(true); // same on every side
+    const [width, height] = [Math.max(...CELLS.map((c) => c.x)), Math.max(...CELLS.map((c) => c.y))];
+    expect(width / height).toBeGreaterThan(0.9);
+    expect(width / height).toBeLessThan(1.1);
+    expect(CELLS[0]!.y).toBe(height); // fills from the bottom
   });
   it("spots trusts, which the lottery rules do not cover", () => {
     expect(["NDR InvIT Trust", "Some REIT", "Invitation Homes"].map(isTrust)).toEqual([true, true, false]);
@@ -127,14 +136,47 @@ describe("details page", () => {
   it("lowers the chance when live bids have grown, and handles undersubscription", () => {
     const live = (retail: number) => chances({ ...ipo, categories: { qib: 1, nii: 1, bnii: 1, snii: 0.5, retail } });
     expect(live(15.68)[0]!.low).toBeCloseTo(chances(ipo)[0]!.low / 2, 3);
-    expect(live(0.9).map(chanceText)).toEqual(["Near certain", "Near certain", "Near certain"]);
+    expect(live(0.9).map((c) => chanceText(c))).toEqual(["Near certain", "Near certain", "Near certain"]);
+  });
+  it("breaks subscription into shares and estimated applications", () => {
+    const rows = shareRows(d.bids!);
+    expect(rows.map((r) => r.key)).toEqual(["qib", "nii", "bnii", "snii", "retail", "total"]);
+    expect(rows.at(-1)).toMatchObject({ offered: 17283779 + 12962833 + 30246610, applied: 3076511130 + 603689800 + 237037395 });
+    const apps = applicationRows({ name: "Test", ...ipo });
+    expect(apps.map((r) => [r.category, r.reserved, r.least, r.most])).toEqual([
+      ["Retail", 864188, 5418493, 5898254], ["sNII", 8818, null, 284730], ["bNII", 17636, null, 195030],
+    ]);
+    expect(apps.map(appliedText)).toEqual(["~56.6 L", "≤ 2.8 L", "≤ 2 L"]);
+    expect(apps.map(appliedTimesText)).toEqual(["~6.5x", "≤ 32.3x", "≤ 11.1x"]);
+    expect(apps.map(margin)).toEqual([5, 0, 0]);
+    expect(applicationRows({ name: "Test REIT", ...ipo })).toEqual([]);
+    expect(applicationRows({ name: "Test", ...ipo, lotSize: null })).toEqual([]);
+    const sme = applicationRows({ name: "Test", type: "SME", pricePaise: 7200, lotSize: 1600, details: d });
+    expect(sme).toEqual([
+      { category: "Individual", reserved: 9452, least: 74074, most: 74074 },
+      { category: "sNII", reserved: 900, least: null, most: 29066 }, { category: "bNII", reserved: 1800, least: null, most: 32234 },
+    ]);
+    expect([appliedText(sme[0]!), appliedTimesText(sme[0]!)]).toEqual(["74,074", "7.8x"]);
+  });
+  it("moves the tables on to newer live figures, and ignores older ones", () => {
+    const categories = { qib: 178, nii: 60, bnii: 70, snii: null, retail: 15.67406 };
+    const at = (iso: string) => ({ ...ipo, name: "Test", categories, categoriesAt: new Date(iso) });
+    const now = currentBids(at("2026-12-21T13:00:00Z"))!;
+    expect(now).toMatchObject({ live: true, at: new Date("2026-12-21T13:00:00Z") });
+    expect(now.bids.bid).toMatchObject({ bnii: 70 * 8641889, snii: 139517910 }); // a gap in the feed keeps the last count
+    const [before] = applicationRows({ name: "Test", ...ipo }), [after] = applicationRows(at("2026-12-21T13:00:00Z"));
+    expect(after!.most / before!.most).toBeCloseTo(2, 3);
+    expect(currentBids(at("2026-12-21T12:00:00Z"))).toMatchObject({ live: false, bids: d.bids });
+    expect(currentBids({ categories })).toBeNull();
+  });
+  it("shortens large counts", () => {
+    expect([958, 99_999, 100_000, 56_33_804, 99_96_000, 11_43_00_000, 35_04_00_000].map(compact)).toEqual(["958", "99,999", "1 L", "56.3 L", "1 Cr", "11.4 Cr", "35 Cr"]);
   });
   it("covers the spec example, SME and missing data", () => {
     const zero = { qib: 0, nii: 0, bnii: 0, snii: 0, others: 0 };
     const bids = { at: now, offered: { ...zero, retail: 1_000_000 }, bid: { ...zero, retail: 7_000_000 }, totalApplications: 50_000, retailApplications: 50_000 };
     const spec = chances({ type: "Mainboard", pricePaise: 10_000, lotSize: 100, details: { bids } })[0]!;
     expect([spec.winners, spec.low, spec.high]).toEqual([10_000, 0.2, 0.2]);
-    expect(anyOf(0.2, 2)).toBeCloseTo(0.36);
     expect(chances({ type: "SME", pricePaise: 7200, lotSize: 1600, details: { bids } })).toEqual([{ category: "Individual", winners: 312, low: 1 / 7, high: 1 / 7 }]);
     expect(chances({ type: "Mainboard", pricePaise: null, lotSize: 100, details: { bids } })).toEqual([]);
   });
@@ -161,6 +203,8 @@ it("formats Indian money and dates", () => {
   expect(crore(429_070_000_000)).toBe("₹429.07 Cr");
   expect(percent(5, true)).toBe("+5.00%");
   expect(day("2026-12-23")).toBe("23 Dec");
+  expect([dayRange("2026-12-22", "2026-12-24"), dayRange("2026-12-30", "2027-01-01"), dayRange(null, "2026-12-24"), dayRange(null, null)]).toEqual(["22 to 24 Dec 2026", "30 Dec to 1 Jan 2027", "24 Dec 2026", "–"]);
+  expect([priceBand(13_400, 14_200), priceBand(null, 14_200), priceBand(14_200, 14_200)]).toEqual(["₹134 to ₹142", "₹142", "₹142"]);
   expect(istNow(new Date("2026-12-23T19:00:00Z"))).toEqual({ date: "2026-12-24", hour: 0 });
 });
 

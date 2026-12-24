@@ -42,7 +42,7 @@ export default async function AllotmentPage({ searchParams }: PageProps<"/allotm
   const known = isTrust(ipo.name) ? [] : sizes(ipo);
   const choices: Choice[] = known.map((s) => ({ ...s, label: s.category }));
   const lot = ipo.lotSize ?? 0;
-  if (ipo.type === "SME") for (const c of ["sNII", "bNII"] as const) choices.push({ category: c, label: c, applyShares: 0, winShares: 0 });
+  if (ipo.type === "SME") for (const c of ["sNII", "bNII"] as const) if (!known.length) choices.push({ category: c, label: c, applyShares: 0, winShares: 0 });
   if (!choices.length) choices.push({ category: "Retail", label: "Retail", applyShares: lot, winShares: lot });
   for (const c of ["Employee", "Shareholder"] as const) choices.push({ category: c, label: c, applyShares: lot, winShares: lot });
 

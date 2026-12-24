@@ -12,6 +12,7 @@
   --on-brand: light-dark(#ffffff, #111215);
   --gain: light-dark(#0a6e43, #5fd39b);
   --loss: light-dark(#b3261e, #ff9a90);
+  --fair: light-dark(#9a5b00, #ffb71f);
   --warn-bg: light-dark(#fff3d6, #3a2f12);
   --warn-ink: light-dark(#5c4300, #ffdf94);
   /* The blue header area and its marigold highlight look the same day and night. */
@@ -33,6 +34,7 @@
   --color-on-brand: var(--on-brand);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
+  --color-fair: var(--fair);
   --color-warn: var(--warn-bg);
   --color-warn-ink: var(--warn-ink);
   --color-field: var(--field);

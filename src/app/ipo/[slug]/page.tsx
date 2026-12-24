@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { Bars, DataTable, Facts, Freshness, GmpNotice, Hero, Missing, Section, Tags } from "@/components/ui";
+import { DataTable, Facts, Freshness, GmpNotice, Hero, Missing, Section, Tags } from "@/components/ui";
+import { HowToApply } from "@/components/how-to-apply";
+import { Applications, SharesTable } from "@/components/subscription";
 import { Trend } from "@/components/trend";
-import { averageRetailLots, chanceText, chances } from "@/lib/allotment";
-import { count, crore, day, istDateTime, istNow, percent, rupeeRange, rupees, times } from "@/lib/format";
+import { averageRetailLots, chanceText, chances, isTrust, oddsText, sizes } from "@/lib/allotment";
+import { count, crore, day, istDateTime, istNow, percent, priceBand, rupeeRange, rupees, times } from "@/lib/format";
 import { gmpKpis } from "@/lib/gmp";
 import { loadIpo } from "@/lib/ipos";
 import type { Categories } from "@/lib/types";
@@ -32,10 +34,10 @@ export default async function IpoPage({ params }: PageProps<"/ipo/[slug]">) {
   const bids = d?.bids;
   const kpi = gmpKpis(ipo.gmpPaise, ipo.pricePaise, ipo.lotSize);
   const lots = averageRetailLots(ipo);
+  const smallest = ipo.status === "open" && !isTrust(ipo.name) ? sizes(ipo)[0] : undefined;
   const small = odds.find((o) => o.category === "Retail");
   const perLot = kpi?.profitPerLotPaise ?? null;
   const expected = small && small.high !== null && perLot !== null ? rupeeRange(...([small.low * perLot, small.high * perLot].sort((a, b) => a - b) as [number, number])) : null;
-  const timesFor = (key: keyof Categories) => ipo.categories?.[key] ?? (bids?.offered[key] ? (bids.bid[key] ?? 0) / bids.offered[key] : null);
   const missing = !ipo.detailsUrl && details.catalogueAt ? "We couldn't find this IPO at our details source."
     : details.state === "blocked" ? "Our details source is blocking us, so this can't load for now."
     : "Not loaded yet. Details arrive a few IPOs at a time, so check again later.";
@@ -85,28 +87,37 @@ export default async function IpoPage({ params }: PageProps<"/ipo/[slug]">) {
         </Section>
 
         <Section title="Subscription">
-          <p className="mb-4"><span className="text-3xl font-bold">{times(ipo.subscriptionTimes)}</span> <span className="text-muted">overall</span></p>
-          {(ipo.categories || bids) && (
-            <Bars label="Times subscribed by category" items={ROWS.map(([key, name, sme]) =>
-              ({ name: ipo.type === "SME" && sme ? sme : name, value: timesFor(key), text: times(timesFor(key)), note: bids?.offered[key] ? `${count(bids.offered[key])} shares` : undefined }))} />
+          <p><span className="text-3xl font-bold">{times(ipo.subscriptionTimes)}</span> <span className="text-muted">overall</span></p>
+          {ipo.categories && !bids && (
+            <div className="mt-4"><DataTable head={["Category", "Times"]} rows={ROWS.map(([key, name, sme]) => [ipo.type === "SME" && sme ? sme : name, times(ipo.categories![key])])} /></div>
           )}
-          <div className="my-3"><Trend readings={subscription} label="Subscription" format={times} /></div>
-          {bids?.totalApplications && <p className="text-sm text-muted">{count(bids.totalApplications)} applications in total, counted {istDateTime(bids.at)}.</p>}
+          <SharesTable ipo={ipo} />
+          <div className="mt-5"><Trend readings={subscription} label="Subscription" format={times} /></div>
         </Section>
+
+        <Applications ipo={ipo} />
+
+        {smallest && ipo.pricePaise && ipo.lotSize && (
+          <div id="apply" className="scroll-mt-4">
+            <Section title="How to apply">
+              <HowToApply lots={smallest.applyShares / ipo.lotSize} shares={count(smallest.applyShares)} price={rupees(ipo.pricePaise)} amount={rupees(smallest.applyShares * ipo.pricePaise)} closes={day(ipo.close)} mainboard={ipo.type === "Mainboard"} />
+            </Section>
+          </div>
+        )}
 
         <Section title="Allotment chance">
           {odds.length ? (
             <>
-              <DataTable head={["Category", "Chance", "Winners"]} rows={odds.map((o) => [NAMES[o.category], chanceText(o), count(o.winners)])} />
+              <DataTable head={["Category", "Odds", "Chance", "Winners"]} rows={odds.map((o) => [NAMES[o.category], <b key="odds" className="whitespace-nowrap">{oddsText(o)}</b>, <span key="chance" className="whitespace-nowrap">{chanceText(o, "+")}</span>, count(o.winners)])} />
               <p className="mt-3 text-sm text-muted">
                 {ipo.status === "open" ? "This is the chance if bidding closed now. It usually falls as more people apply. " : ""}
-                These are estimates for one valid application. {bids?.totalApplications
+                These are estimates for one valid application. A + means that chance or better. {bids?.totalApplications
                   ? `They use ${count(bids.totalApplications)} total applications, counted ${istDateTime(bids.at)}${ipo.categories && ipo.status === "open" ? " and adjusted for newer bids" : ""}. `
                   : ""}
                 Applications in each category aren&apos;t published, so we work them out from the shares bid.
                 {lots && ` The average retail application is for about ${((lots.low + lots.high) / 2).toFixed(1)} lots.`}
               </p>
-              {ipo.status !== "listed" && <Link href={`/calculator?ipo=${ipo._id}`} className="mt-2 inline-flex min-h-11 items-center text-brand underline">Work it out for several accounts</Link>}
+              {ipo.status !== "listed" && <Link href="/chances" className="mt-2 inline-flex min-h-11 items-center text-brand underline">Compare with other IPOs</Link>}
             </>
           ) : <Missing>{ipo.status === "upcoming" && d ? "We'll work this out once bidding opens." : d ? "There isn't enough bidding data to work this out." : missing}</Missing>}
         </Section>
@@ -125,7 +136,7 @@ export default async function IpoPage({ params }: PageProps<"/ipo/[slug]">) {
         <div className="grid min-w-0 grid-cols-1 gap-4">
         <Section title="Overview">
           <Facts items={[
-            ["Price", rupees(ipo.pricePaise)], ["Lot size", count(ipo.lotSize)], ["Issue size", crore(ipo.issueSizePaise)],
+            ["Price", priceBand(d?.priceLowPaise, ipo.pricePaise)], ["Lot size", count(ipo.lotSize)], ["Issue size", crore(ipo.issueSizePaise)],
             ["P/E", ipo.peRatio?.toString() ?? "–"], ["Anchor investors", ipo.hasAnchor === null ? "–" : ipo.hasAnchor ? "Yes" : "No"], ["Exchange", ipo.exchange ?? "–"],
             ["Face value", rupees(d?.faceValuePaise ?? null)], ["Fresh issue", crore(d?.freshIssuePaise ?? null)], ["Offer for sale", crore(d?.ofsPaise ?? null)],
             ["Promoter holding", d?.promoterHolding ? `${d.promoterHolding.before} to ${d.promoterHolding.after}` : "–"],
@@ -153,13 +164,6 @@ export default async function IpoPage({ params }: PageProps<"/ipo/[slug]">) {
         </Section>
         </div>
       </div>
-      {!ipo.isDemo && (
-        <p className="text-sm text-muted">
-          GMP and live subscription: <a className="text-brand underline" href={ipo.source.url} rel="noreferrer">{ipo.source.name}</a>, fetched {istDateTime(ipo.source.fetchedAt)}
-          {ipo.sourceUpdatedLabel && `. The source marks this row as updated ${ipo.sourceUpdatedLabel}`}.
-          {d && <> Other details: <a className="text-brand underline" href={d.source.url} rel="noreferrer">{d.source.name}</a>, fetched {istDateTime(d.source.fetchedAt)}.</>}
-        </p>
-      )}
     </div>
   );
 }

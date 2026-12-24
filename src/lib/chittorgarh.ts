@@ -150,6 +150,7 @@ export function parseDetails(html: string, url: string, fetchedAt: Date): IpoDet
     source: { name: DETAILS_NAME, url, fetchedAt },
     registrar: clean(issue.registrar_name),
     faceValuePaise: paise(issue.face_value) || null,
+    priceLowPaise: paise(issue.issue_price_lower) || null,
     freshIssuePaise: paise(issue.issue_size_fresh_in_amt),
     ofsPaise: paise(issue.issue_size_ofs_in_amt),
     promoterHolding: before && after ? { before, after } : null,

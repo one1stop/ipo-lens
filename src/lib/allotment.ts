@@ -1,4 +1,4 @@
-import type { Bids, Categories, Ipo } from "./types";
+import type { Bids, Ipo } from "./types";
 
 /**
  * Lottery rules used here, checked 23 Dec 2026 against the "Max Allottees" and lot
@@ -8,6 +8,8 @@ export const RULES = {
   niiAbovePaise: 2_00_000 * 100,
   bniiAbovePaise: 10_00_000 * 100,
   smeIndividualLots: 2,
+  /** SME NII bids must be for more than two lots. Drawn by lot like Mainboard since the 2025 ICDR changes. */
+  smeNiiLots: 3,
 };
 
 export interface Chance {
@@ -35,12 +37,17 @@ export interface Size {
 /** InvITs and REITs are trusts with their own allotment rules, not covered here. */
 export const isTrust = (name: string) => /\b(InvIT|REIT)\b/i.test(name);
 
-/** Smallest application and allotment in each lottery category. SME NII is not covered. */
+/** Smallest application and allotment in each lottery category. */
 export function sizes({ type, pricePaise: price, lotSize: lot }: Pick<Ipo, "type" | "pricePaise" | "lotSize">): Size[] {
   if (!price || !lot) return [];
   if (type === "SME") {
     const shares = lot * RULES.smeIndividualLots;
-    return [{ category: "Individual", applyShares: shares, winShares: shares }];
+    const nii = lot * RULES.smeNiiLots;
+    return [
+      { category: "Individual", applyShares: shares, winShares: shares },
+      { category: "sNII", applyShares: nii, winShares: nii },
+      { category: "bNII", applyShares: Math.max(nii, sharesAbove(RULES.bniiAbovePaise, price, lot)), winShares: nii },
+    ];
   }
   const snii = sharesAbove(RULES.niiAbovePaise, price, lot);
   return [
@@ -51,7 +58,7 @@ export function sizes({ type, pricePaise: price, lotSize: lot }: Pick<Ipo, "type
 }
 
 /** Fewest and most retail applications that fit the published totals. */
-function retailApplications(b: Bids, lot: number, sniiMin: number, bniiMin: number): { least: number; most: number } | null {
+export function retailApplications(b: Bids, lot: number, sniiMin: number, bniiMin: number): { least: number; most: number } | null {
   if (!b.bid.retail || !(b.totalApplications || b.retailApplications)) return null;
   if (b.retailApplications) return { least: b.retailApplications, most: b.retailApplications };
   const notRetail = (b.bid.snii ?? 0) / sniiMin + (b.bid.bnii ?? 0) / bniiMin + b.bid.others / lot;
@@ -83,18 +90,14 @@ export function chances({ type, pricePaise: price, lotSize: lot, categories, det
   const timesOf = (key: "retail" | "snii" | "bnii") => categories?.[key] ?? (b.offered[key] ? (b.bid[key] ?? 0) / b.offered[key] : null);
 
   const retail = b.offered.retail, times = timesOf("retail");
+  const [, { applyShares: sniiMin }, { applyShares: bniiMin }] = sizes({ type, pricePaise: price, lotSize: lot }) as [Size, Size, Size];
   if (type === "SME") {
     // Individual investors apply for exactly the minimum, so shares bid give the count directly.
     if (retail && times !== null) {
       const chance = times <= 1 ? 1 : 1 / times;
       out.push({ category: "Individual", winners: Math.floor(retail / (lot * RULES.smeIndividualLots)), low: chance, high: chance });
     }
-    return out;
-  }
-
-  const sniiMin = sharesAbove(RULES.niiAbovePaise, price, lot);
-  const bniiMin = sharesAbove(RULES.bniiAbovePaise, price, lot);
-  if (retail && times !== null) {
+  } else if (retail && times !== null) {
     const winners = Math.floor(retail / lot);
     if (times <= 1) out.push({ category: "Retail", winners, low: 1, high: 1 });
     else {
@@ -120,22 +123,21 @@ export function chances({ type, pricePaise: price, lotSize: lot, categories, det
   return out;
 }
 
-/** Chances if every category ended up with `factor` times today's bids. */
-export function chancesIfBidsGrow(ipo: Input, factor: number): Chance[] {
-  const b = ipo.details?.bids;
-  const grow = (key: keyof Categories) => {
-    const times = ipo.categories?.[key] ?? (b?.offered[key] ? (b.bid[key] ?? 0) / b.offered[key] : null);
-    return times === null ? null : times * factor;
-  };
-  return chances({ ...ipo, categories: { qib: grow("qib"), nii: grow("nii"), bnii: grow("bnii"), snii: grow("snii"), retail: grow("retail") } });
+/** One figure from 0 to 1. A range uses its middle, and a lower limit uses that limit. */
+export const typical = ({ low, high }: Pick<Chance, "low" | "high">) => (low + (high ?? low)) / 2;
+
+/** The chance as "1 in 13". */
+export function oddsText({ low, high }: Pick<Chance, "low" | "high">): string {
+  const n = 1 / typical({ low, high });
+  if (low >= 0.995) return "Everyone";
+  const text = n < 10 ? n.toFixed(1).replace(/\.0$/, "") : Math.round(n).toLocaleString("en-IN");
+  return text === "1" ? "Nearly all" : `1 in ${text}`;
 }
 
-export function chanceText({ low, high }: Pick<Chance, "low" | "high">): string {
+/** `atLeast` marks a chance that is only a lower limit. */
+export function chanceText({ low, high }: Pick<Chance, "low" | "high">, atLeast = " or more"): string {
   if (low >= 0.995) return "Near certain";
   const f = (v: number) => (v * 100 < 10 ? (v * 100).toFixed(1).replace(/\.0$/, "") : String(Math.round(v * 100)));
-  if (high === null) return `${f(low)}% or more`;
+  if (high === null) return `${f(low)}%${atLeast}`;
   return f(low) === f(high) ? `${f(low)}%` : `${f(low)}–${f(high)}%`;
 }
-
-/** Chance that at least one of k separate applications wins. An approximation. */
-export const anyOf = (chance: number, k: number) => 1 - (1 - chance) ** k;

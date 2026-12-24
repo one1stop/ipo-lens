@@ -12,12 +12,12 @@ export async function seedDemo(now = new Date()) {
     _id: DEMO_ID, name: "Demo Industries", type: "Mainboard", exchange: null, status: "open", allotmentOut: false,
     pricePaise: 20_000, lotSize: 75, issueSizePaise: 600 * 1e9, peRatio: 24.5, hasAnchor: true,
     open: dayAt(-1), close: dayAt(1), allotment: dayAt(2), listing: dayAt(5),
-    subscriptionTimes: 4.2, categories: { qib: 2.1, nii: 6.4, bnii: 7, snii: 5.2, retail: 6.3 }, gmpPaise: 4000, gmpHighPaise: 4600, listedPricePaise: null, sourceUpdatedLabel: null, isDemo: true,
+    subscriptionTimes: 4.22, categories: { qib: 2.1, nii: 6.4, bnii: 7, snii: 5.2, retail: 6.3 }, gmpPaise: 4000, gmpHighPaise: 4600, listedPricePaise: null, sourceUpdatedLabel: null, isDemo: true,
     source: { name: "Demo data", url: "", fetchedAt: now },
     details: {
       source: { name: "Demo data", url: "", fetchedAt: now }, promoterHolding: { before: "72%", after: "58%" }, documents: [],
       kpis: [{ label: "ROE", value: "18.4%" }, { label: "Debt/Equity", value: "0.31" }],
-      registrar: "Demo Registrar", faceValuePaise: 1000, freshIssuePaise: 400 * 1e9, ofsPaise: 200 * 1e9, leadManagers: ["Demo Capital"],
+      registrar: "Demo Registrar", faceValuePaise: 1000, priceLowPaise: 19_000, freshIssuePaise: 400 * 1e9, ofsPaise: 200 * 1e9, leadManagers: ["Demo Capital"],
       sellers: [{ name: "Demo Promoter", shares: 7_000_000 }, { name: "Demo Growth Fund", shares: 3_000_000 }],
       reservation: [{ category: "QIB", shares: 15_000_000 }, { category: "bNII (above ₹10 lakh)", shares: 3_000_000 }, { category: "sNII (₹2 to 10 lakh)", shares: 1_500_000 }, { category: "Retail", shares: 10_500_000 }],
       bids: {
@@ -38,7 +38,7 @@ export async function seedDemo(now = new Date()) {
   await Promise.all([
     c.ipos.replaceOne({ _id: DEMO_ID }, ipo, { upsert: true }),
     c.gmp.insertMany(readings([2500, 3000, 4600, 4200, 4000])),
-    c.subscription.insertMany(readings([1.1, 4.2])),
+    c.subscription.insertMany(readings([1.1, 4.22])),
   ]);
 }
 

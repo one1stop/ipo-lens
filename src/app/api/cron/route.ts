@@ -4,7 +4,7 @@ import { syncDetailsIfDue, syncIfDue } from "@/lib/sync";
 export const maxDuration = 60;
 const digest = (s: string) => createHash("sha256").update(s).digest();
 
-/** For a scheduler: keeps data fresh when nobody is visiting. Obeys the same 15-minute limit. */
+/** For a scheduler: keeps data fresh when nobody is visiting. Obeys the same limits. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret) return new Response(null, { status: 404 });

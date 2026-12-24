@@ -129,12 +129,35 @@ export async function fetchIpos(now = new Date(), fetcher: typeof fetch = fetch)
   return ipos;
 }
 
-const categoryRow = z.object({ "~id": z.coerce.string().regex(/^\d+$/), QIB: cell, NII: cell, BHNI: cell, SHNI: cell, RII: cell });
+const categoryRow = z.object({ Total: cell, "~id": z.coerce.string().regex(/^\d+$/), QIB: cell, NII: cell, BHNI: cell, SHNI: cell, RII: cell });
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Reads "35.63 24th Dec 15:25" (IST, no year) as the latest such moment that is not in the future. */
+export function bidTime(total: unknown, now: Date): Date | null {
+  const m = clean(total)?.match(/(\d{1,2})(?:st|nd|rd|th) ([A-Z][a-z]{2})[a-z]* (\d{1,2}:\d{2})$/);
+  const month = MONTHS.indexOf(m?.[2] ?? "") + 1;
+  if (!m || !month) return null;
+  const year = Number(istNow(now).date.slice(0, 4));
+  for (const y of [year, year - 1]) {
+    const at = new Date(`${y}-${String(month).padStart(2, "0")}-${m[1]!.padStart(2, "0")}T${m[3]!.padStart(5, "0")}:00+05:30`);
+    if (at.getTime() <= now.getTime() + 3600_000) return at;
+  }
+  return null;
+}
+
+/** The overall times comes from this feed too, as the GMP feed can be one update behind. */
+export interface LiveBids { categories: Categories; categoriesAt?: Date; subscriptionTimes?: number }
 
 /** Live times subscribed by category, keyed by InvestorGain's IPO id. */
-export async function fetchCategories(now = new Date(), fetcher: typeof fetch = fetch): Promise<Map<string, Categories>> {
+export async function fetchCategories(now = new Date(), fetcher: typeof fetch = fetch): Promise<Map<string, LiveBids>> {
   const parsed = (await fetchRows(SUBSCRIPTION_REPORT, now, fetcher)).map((row) => categoryRow.safeParse(row));
   const good = parsed.flatMap((p) => (p.success ? [p.data] : []));
   if (good.length < parsed.length / 2) throw new FeedError("The subscription feed format has changed");
-  return new Map(good.map((r) => [r["~id"], { qib: num(r.QIB), nii: num(r.NII), bnii: num(r.BHNI), snii: num(r.SHNI), retail: num(r.RII) }]));
+  return new Map(good.map((r) => {
+    const total = num(clean(r.Total)?.split(" ")[0]), at = bidTime(r.Total, now);
+    return [r["~id"], {
+      categories: { qib: num(r.QIB), nii: num(r.NII), bnii: num(r.BHNI), snii: num(r.SHNI), retail: num(r.RII) },
+      ...(at && { categoriesAt: at }), ...(at && total !== null && { subscriptionTimes: total }),
+    }];
+  }));
 }

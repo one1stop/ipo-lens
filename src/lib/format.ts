@@ -35,6 +35,17 @@ export function day(iso: string | null, withYear = false): string {
   });
 }
 
+/** "22 to 24 Dec 2026", or "30 Dec to 1 Jan 2027" across months. */
+export function dayRange(from: string | null, to: string | null): string {
+  if (!from || !to) return from || to ? day(from ?? to, true) : NONE;
+  if (from === to) return day(to, true);
+  return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : day(from)} to ${day(to, true)}`;
+}
+
+/** "₹134 to ₹142", or one price when the lower end is not known. */
+export const priceBand = (low: number | null | undefined, high: number | null) =>
+  low && high && low < high ? `${rupees(low)} to ${rupees(high)}` : rupees(high);
+
 export function istDateTime(date: Date): string {
   const text = date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   return `${text} IST`;

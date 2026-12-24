@@ -30,7 +30,7 @@ export const categoryRows = [
 /** A made-up page with the same structure as a Chittorgarh IPO page. */
 export function detailsPage(): string {
   const issue = {
-    note: 'quotes " and { braces }', nested: { a: 1 }, face_value: "1", registrar_name: "Test Registrar", issue_size_fresh_in_amt: "0.00", issue_size_ofs_in_amt: "36728026975.00",
+    note: 'quotes " and { braces }', nested: { a: 1 }, face_value: "1", issue_price_lower: 403, registrar_name: "Test Registrar", issue_size_fresh_in_amt: "0.00", issue_size_ofs_in_amt: "36728026975.00",
     shares_offered_anchor_investor: "25925665", shares_offered_qib_ex_anchor: "17283777", shares_offered_big_nii: "8641890", shares_offered_small_nii: "4320944",
     shares_offered_rii: "30246611", shares_offered_emp: null, shares_offered_market_maker: "", promoter_shareholding_pre_issue: "100%", promoter_shareholding_post_issue: "85.00%",
   };

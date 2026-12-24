@@ -8,7 +8,8 @@ import type { DataSource, Ipo, Reading } from "./types";
 
 export type SourceId = "investorgain" | "chittorgarh";
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
-const INTERVAL_MS = 15 * MINUTE;
+/** Every 5 minutes from 10 am to 7 pm IST, when bids and GMP move, and every 15 otherwise. */
+export const intervalMs = (now: Date) => (istNow(now).hour >= 10 && istNow(now).hour < 19 ? 5 : 15) * MINUTE;
 const BLOCKED_UNTIL = new Date("9999-01-01"); // cleared only by a successful `npm run sync`
 
 type Result = { state: "ok"; count: number } | { state: "skipped" } | { state: "error" | "blocked"; message: string };
@@ -49,7 +50,7 @@ export async function getSource(id: SourceId = "investorgain"): Promise<DataSour
 }
 
 /**
- * Runs a job if 15 minutes have passed for that source. The claim is atomic, so many
+ * Runs a job if the interval has passed for that source. The claim is atomic, so many
  * visitors or servers still cause a single run. `force` is for the manual script.
  */
 async function runIfDue(id: SourceId, { force = false, now = new Date() }: Options, job: (source: DataSource) => Promise<number>): Promise<Result> {
@@ -61,7 +62,7 @@ async function runIfDue(id: SourceId, { force = false, now = new Date() }: Optio
   );
   const claimed = await sources.findOneAndUpdate(
     { _id: id, ...(!force && { nextAllowedAt: { $lte: now } }) },
-    { $set: { nextAllowedAt: new Date(now.getTime() + INTERVAL_MS) } },
+    { $set: { nextAllowedAt: new Date(now.getTime() + intervalMs(now)) } },
   );
   if (!claimed) return { state: "skipped" };
   try {
@@ -73,7 +74,7 @@ async function runIfDue(id: SourceId, { force = false, now = new Date() }: Optio
     const message = e instanceof FeedError ? e.message : "Could not save the data";
     if (!(e instanceof FeedError)) console.error("[sync]", id, e);
     const state = blocked ? "blocked" : "error";
-    await sources.updateOne({ _id: id }, { $set: { state, lastError: message, ...(blocked && { nextAllowedAt: BLOCKED_UNTIL }) } });
+    await sources.updateOne({ _id: id }, { $set: { state, lastError: message, nextAllowedAt: blocked ? BLOCKED_UNTIL : new Date(now.getTime() + 15 * MINUTE) } });
     return { state, message };
   }
 }
@@ -93,7 +94,7 @@ export function syncIfDue(options: Options = {}): Promise<Result> {
     }
     await saveIpos(ipos.map((i) => {
       const found = categories?.get(i._id.match(/\d+$/)![0]);
-      return found ? { ...i, categories: found } : i;
+      return found ? { ...i, ...found } : i;
     }), now);
     if (failure) throw failure;
     return ipos.length;
@@ -104,13 +105,13 @@ export function syncIfDue(options: Options = {}): Promise<Result> {
 export function detailsDue(ipo: Pick<Ipo, "status" | "close" | "details">, now: Date): boolean {
   if (!ipo.details) return true;
   const age = now.getTime() - ipo.details.source.fetchedAt.getTime();
-  if (ipo.status === "open") return age > 3 * HOUR;
+  if (ipo.status === "open") return age > HOUR;
   if (ipo.status === "upcoming") return age > 24 * HOUR;
   if (ipo.status === "listed") return false;
   // Closed: keep checking until the final bid book appears.
   const at = ipo.details.bids && istNow(ipo.details.bids.at);
   const final = at && ipo.close && (at.date > ipo.close || (at.date === ipo.close && at.hour >= 17));
-  return !final && age > 3 * HOUR;
+  return !final && age > HOUR;
 }
 
 const PRIORITY = { open: 0, closed: 1, upcoming: 2, listed: 3 };

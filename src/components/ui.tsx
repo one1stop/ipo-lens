@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AutoRefresh } from "@/components/live";
 import { istDateTime } from "@/lib/format";
 import type { DataSource, IpoStatus } from "@/lib/types";
 
@@ -11,21 +12,6 @@ export function Hero({ title, tags, lead, children }: { title: string; tags?: Re
       {lead && <p className="mt-2 max-w-2xl text-field-muted">{lead}</p>}
       {children}
     </div>
-  );
-}
-
-/** A bar for each value, scaled to the largest. */
-export function Bars({ items, label }: { label: string; items: { name: string; value: number | null; text: string; note?: string }[] }) {
-  const max = Math.max(...items.map((i) => i.value ?? 0), 0) || 1;
-  return (
-    <ul aria-label={label} className="space-y-3">
-      {items.map((i) => (
-        <li key={i.name}>
-          <div className="flex items-baseline justify-between gap-3"><span>{i.name}{i.note && <span className="ml-2 text-sm text-muted">{i.note}</span>}</span><b>{i.text}</b></div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-bg" aria-hidden><div className="h-full rounded-full bg-brand" style={{ width: `${i.value ? Math.max(1.5, (i.value / max) * 100) : 0}%` }} /></div>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -49,7 +35,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 }
 
 /** First column is a label; the rest are right-aligned numbers. */
-export function DataTable({ head, rows }: { head: string[]; rows: string[][] }) {
+export function DataTable({ head, rows }: { head: string[]; rows: [string, ...ReactNode[]][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -91,6 +77,7 @@ export function GmpNotice() {
 }
 
 const STALE_MS = 60 * 60_000;
+/** Keeps the page current, and speaks up only when the figures are old or an update failed. */
 export function Freshness({ source, now }: { source: DataSource; now: number }) {
   const { state, lastSuccessAt, lastError } = source;
   const stale = !lastSuccessAt || now - lastSuccessAt.getTime() > STALE_MS;
@@ -98,7 +85,9 @@ export function Freshness({ source, now }: { source: DataSource; now: number }) 
   const problem = state === "blocked" ? "The data source is blocking us, so automatic updates have stopped."
     : state === "error" ? `The last update failed: ${lastError}.`
     : stale ? "These figures may be out of date. Reload in a moment for newer ones." : null;
+  // An update that was due started when this page was sent, so it will be ready shortly.
+  const refresh = <AutoRefresh soon={source.nextAllowedAt.getTime() <= now} />;
   return problem
-    ? <p role="status" className="rounded-lg bg-warn px-3 py-2 text-sm text-warn-ink">{problem} {when}</p>
-    : <p className="text-sm text-muted">{when} Source: InvestorGain.</p>;
+    ? <p role="status" className="rounded-lg bg-warn px-3 py-2 text-sm text-warn-ink">{problem} {when}{refresh}</p>
+    : refresh;
 }

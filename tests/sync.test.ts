@@ -31,13 +31,18 @@ const feed = (change?: (rows: ReturnType<typeof testRows>) => void) => {
   return vi.fn(async (url: string) => Response.json({ reportTableData: url.includes("/333/") ? categoryRows : rows, totalPages: 1 })) as unknown as typeof fetch;
 };
 
-it("fetches once however many visitors arrive, then waits 15 minutes", async () => {
+it("fetches once however many visitors arrive, then waits 5 minutes, or 15 at night", async () => {
   const fetcher = feed();
   const results = await Promise.all(Array.from({ length: 8 }, () => syncIfDue({ now: t0, fetcher })));
   expect(results.filter((r) => r.state === "ok")).toHaveLength(1);
-  expect((await syncIfDue({ now: later(14), fetcher })).state).toBe("skipped");
+  expect((await syncIfDue({ now: later(4), fetcher })).state).toBe("skipped");
   expect(fetcher).toHaveBeenCalledTimes(2); // GMP and subscription
-  expect((await syncIfDue({ now: later(15), fetcher })).state).toBe("ok");
+  expect((await syncIfDue({ now: later(5), fetcher })).state).toBe("ok");
+  const night = (minutes: number) => later(15 * 60 + minutes); // 2:30 am IST
+  expect((await syncIfDue({ now: night(0), fetcher })).state).toBe("ok");
+  expect((await syncIfDue({ now: night(14), fetcher })).state).toBe("skipped");
+  expect((await syncIfDue({ now: night(15), fetcher })).state).toBe("ok");
+  expect((await (await collections()).ipos.findOne({ _id: "test-brewing-ipo-1" }))?.categoriesAt).toEqual(new Date("2026-12-21T12:25:00Z"));
 });
 
 it("saves GMP history only on change, records a lost quote, and keeps extra details", async () => {
@@ -120,7 +125,7 @@ it("stops the details source on a bot check without stopping GMP", async () => {
 it("rechecks details only while they can change", () => {
   const ipo = (status: Ipo["status"], bidsAt: string, hoursOld: number) =>
     detailsDue({ status, close: "2026-12-23", details: { source: { fetchedAt: new Date(t0.getTime() - hoursOld * 3600_000) }, bids: { at: new Date(bidsAt) } } as Ipo["details"] }, t0);
-  expect([ipo("open", "2026-12-23T05:00:00Z", 2), ipo("open", "2026-12-23T05:00:00Z", 4)]).toEqual([false, true]);
+  expect([ipo("open", "2026-12-23T05:00:00Z", 0.5), ipo("open", "2026-12-23T05:00:00Z", 1.5)]).toEqual([false, true]);
   expect([ipo("closed", "2026-12-23T09:00:00Z", 4), ipo("closed", "2026-12-23T12:00:00Z", 4)]).toEqual([true, false]);
   expect(ipo("listed", "2026-12-23T09:00:00Z", 999)).toBe(false);
 });

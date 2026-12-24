@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Freshness, GmpNotice, Hero, Tags, gainColor } from "@/components/ui";
-import { RULES, chanceText, chances, isTrust } from "@/lib/allotment";
-import { day, istNow, percent, rupees, times } from "@/lib/format";
+import { IpoCard } from "@/components/ipo-card";
+import { Freshness, GmpNotice, Hero } from "@/components/ui";
+import { authEnabled } from "@/lib/auth";
+import { istNow } from "@/lib/format";
 import { filterSchema, gainPercent, loadIpos, selectIpos, type Filters } from "@/lib/ipos";
-import type { Ipo } from "@/lib/types";
 import { freshSource } from "@/lib/view";
 
 export const dynamic = "force-dynamic";
@@ -24,70 +24,13 @@ function Options<K extends "type" | "sort">({ label, name, options, filters }: {
   );
 }
 
-const daysLeft = (close: string, today: string) => Math.round((Date.parse(close) - Date.parse(today)) / 86_400_000);
-
-/** The one date that matters now. `hot` marks a last chance to act. */
-function moment(ipo: Ipo, today: string): { text: string; hot: boolean } {
-  if (ipo.status === "open" && ipo.close) {
-    const left = daysLeft(ipo.close, today);
-    return left <= 0 ? { text: "Closes today", hot: true } : { text: left === 1 ? "Closes tomorrow" : `${left} days left`, hot: false };
-  }
-  if (ipo.status === "upcoming") return { text: ipo.open ? `Opens ${day(ipo.open)}` : "Dates not set", hot: false };
-  if (ipo.status === "listed") return { text: ipo.listing ? `Listed ${day(ipo.listing)}` : "Listed", hot: false };
-  return ipo.allotmentOut ? { text: `Lists ${day(ipo.listing)}`, hot: false } : { text: `Allotment ${day(ipo.allotment)}`, hot: false };
-}
-
-function Card({ ipo, today }: { ipo: Ipo; today: string }) {
-  const gain = gainPercent(ipo);
-  const minimum = ipo.pricePaise && ipo.lotSize ? ipo.pricePaise * ipo.lotSize * (ipo.type === "SME" ? RULES.smeIndividualLots : 1) : null;
-  const small = chances(ipo).find((c) => c.category === "Retail" || c.category === "Individual");
-  const listedGain = ipo.listedPricePaise && ipo.pricePaise ? (ipo.listedPricePaise / ipo.pricePaise - 1) * 100 : null;
-  const when = moment(ipo, today);
-  const facts: [string, string][] = [
-    ["Price", rupees(ipo.pricePaise)],
-    ["Subscribed", times(ipo.subscriptionTimes)],
-    ["Minimum", isTrust(ipo.name) ? "–" : rupees(minimum)],
-  ];
-  return (
-    <li>
-      <Link href={`/ipo/${ipo._id}`} className="flex h-full flex-col rounded-2xl bg-card p-4 transition-shadow hover:shadow-[0_0_0_2px_var(--brand)]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="mb-2 text-lg font-bold leading-snug tracking-tight break-words">{ipo.name}</h2>
-            <Tags {...ipo} />
-          </div>
-          <div className="shrink-0 text-right">
-            <div className="text-sm text-muted">GMP</div>
-            {ipo.gmpPaise === null ? <div className="text-muted">Not quoted</div> : (
-              <div className={gainColor(gain)}><div className="text-2xl font-bold leading-tight">{rupees(ipo.gmpPaise)}</div><div className="font-medium">{percent(gain, true)}</div></div>
-            )}
-          </div>
-        </div>
-        <dl className="mt-4 grid grid-cols-3 gap-2">
-          {facts.map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}
-        </dl>
-        {small && ipo.status !== "listed" && (
-          <div className="mt-4">
-            <div className="flex justify-between text-sm"><span className="text-muted">{small.category} allotment chance</span><b>{chanceText(small)}</b></div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-bg" aria-hidden><div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, small.low * 100)}%` }} /></div>
-          </div>
-        )}
-        {ipo.status === "listed" && <p className="mt-4 flex justify-between text-sm"><span className="text-muted">Listed at {rupees(ipo.listedPricePaise)}</span><b className={gainColor(listedGain)}>{percent(listedGain, true)}</b></p>}
-        <p className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4 text-sm text-muted">
-          <span className={when.hot ? "rounded-full bg-hot px-2.5 py-0.5 font-semibold text-hot-ink" : "font-medium text-ink"}>{when.text}</span>
-          <span>{day(ipo.open)} to {day(ipo.close)}</span>
-        </p>
-      </Link>
-    </li>
-  );
-}
-
 export default async function Home({ searchParams }: PageProps<"/">) {
   const filters = filterSchema.parse(await searchParams);
   const { source, now } = await freshSource();
   const all = await loadIpos();
   const ipos = selectIpos(all, filters);
   const today = istNow(new Date(now)).date;
+  const canCheck = authEnabled();
   const real = all.filter((i) => !i.isDemo);
   const open = real.filter((i) => i.status === "open");
   const closing = open.filter((i) => i.close === today).length;
@@ -128,7 +71,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           <Options label="Sort" name="sort" options={SORTS} filters={filters} />
         </div>
         {ipos.length ? (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ipos.map((i) => <Card key={i._id} ipo={i} today={today} />)}</ul>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{ipos.map((i) => <IpoCard key={i._id} ipo={i} now={now} canCheck={canCheck} />)}</ul>
         ) : (
           <p className="rounded-2xl bg-card p-6 text-center text-muted">{all.length ? "No IPOs match. Try another tab or filter." : "No IPO data has been saved yet."}</p>
         )}

@@ -33,10 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Suspense fallback={<BellIcon />}><Bell /></Suspense>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pb-6">{children}</main>
-        <footer className="mx-auto max-w-6xl px-4 pb-28 text-sm text-muted sm:pb-10">
-          For information only, not investment advice. Check the offer document before you apply.
-        </footer>
+        <main className="mx-auto max-w-6xl px-4 pb-24 sm:pb-10">{children}</main>
         <RegisterServiceWorker />
       </body>
     </html>
