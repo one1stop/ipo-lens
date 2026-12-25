@@ -3,6 +3,7 @@ import { Figtree } from "next/font/google";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { Bell, BellIcon } from "@/components/bell";
 import { Nav } from "@/components/nav";
 import { RegisterServiceWorker } from "@/components/register-sw";
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <main className="mx-auto max-w-6xl px-4 pb-24 sm:pb-10">{children}</main>
         <RegisterServiceWorker />
+        <Analytics />
       </body>
     </html>
   );
